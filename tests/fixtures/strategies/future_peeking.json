@@ -1,0 +1,16 @@
+{
+  "name": "Future peeking (must be detected)",
+  "universe": "SET100",
+  "parameters": [],
+  "entry_rules": { "op": "AND", "conditions": [
+    { "lhs": { "fn": "FUTURE_CLOSE", "args": ["close", 5] },
+      "op":  ">", "rhs": "close" }
+  ]},
+  "exit_rules":  { "op": "AND", "conditions": [
+    { "lhs": "close", "op": "<", "rhs": -1 }
+  ]},
+  "execution": {
+    "commission_pct": 0, "slippage_bps": 0, "fill": "next_open",
+    "sizing": { "type": "pct_equity", "value": 10 }
+  }
+}
