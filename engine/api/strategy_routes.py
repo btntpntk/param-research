@@ -14,7 +14,7 @@ def _store(request: Request) -> StrategyStore:
 
 
 @router.get("")
-def list_strategies(request: Request) -> dict:
+def list_strategies(request: Request) -> dict[str, Any]:
     items = _store(request).list()
     return {"strategies": items}
 
@@ -25,12 +25,12 @@ def get_strategy(request: Request, id: str) -> dict[str, Any]:
 
 
 @router.put("/{id}")
-def put_strategy(request: Request, id: str, body: dict[str, Any]) -> dict:
+def put_strategy(request: Request, id: str, body: dict[str, Any]) -> dict[str, Any]:
     _store(request).put(id, body)
     return {"ok": True, "id": id}
 
 
 @router.delete("/{id}")
-def delete_strategy(request: Request, id: str) -> dict:
+def delete_strategy(request: Request, id: str) -> dict[str, Any]:
     _store(request).delete(id)
     return {"ok": True, "id": id}
