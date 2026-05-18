@@ -8,7 +8,7 @@ import numpy.typing as npt
 import pandas as pd
 
 from engine.indicators.api import IndicatorRegistry, RegistryError
-from engine.strategy.errors import CompileError
+from engine.strategy.errors import CompileError, Err, Ok, Result
 from engine.strategy.model import (
     BuiltinExit,
     Comparison,
@@ -216,3 +216,17 @@ def compile_strategy(
         stop_loss_pct=sl,
         take_profit_pct=tp,
     )
+
+
+def compile_safe(
+    strategy: Strategy,
+    *,
+    df: pd.DataFrame,
+    params: dict[str, int | float],
+    registry: IndicatorRegistry,
+) -> Result[CompiledStrategy, list[CompileError]]:
+    try:
+        result = compile_strategy(strategy, df=df, params=params, registry=registry)
+    except CompileError as e:
+        return Err([e])
+    return Ok(result)
