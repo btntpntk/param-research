@@ -14,9 +14,15 @@ def test_no_walk_forward_returns_single_full_window():
 
 def test_walk_forward_rolling_windows():
     idx = pd.bdate_range("2020-01-02", periods=252 * 5)
-    wins = build_windows(idx, WalkForwardSpec(
-        enabled=True, train_years=3, test_years=1, step_months=6,
-    ))
+    wins = build_windows(
+        idx,
+        WalkForwardSpec(
+            enabled=True,
+            train_years=3,
+            test_years=1,
+            step_months=6,
+        ),
+    )
     assert len(wins) >= 2
     for w in wins:
         assert w.train_start < w.train_end
@@ -28,7 +34,13 @@ def test_walk_forward_rolling_windows():
 
 def test_walk_forward_skips_when_history_too_short():
     idx = pd.bdate_range("2020-01-02", periods=252)  # 1 year only
-    wins = build_windows(idx, WalkForwardSpec(
-        enabled=True, train_years=3, test_years=1, step_months=6,
-    ))
+    wins = build_windows(
+        idx,
+        WalkForwardSpec(
+            enabled=True,
+            train_years=3,
+            test_years=1,
+            step_months=6,
+        ),
+    )
     assert wins == []

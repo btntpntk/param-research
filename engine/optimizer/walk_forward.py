@@ -38,13 +38,15 @@ def build_windows(index: pd.DatetimeIndex, spec: WalkForwardSpec) -> list[Window
         test_end = test_start + test
         if test_end > index[-1]:
             break
-        out.append(Window(
-            label=f"test_{i}",
-            train_start=pd.Timestamp(train_start),
-            train_end=pd.Timestamp(train_end),
-            test_start=pd.Timestamp(test_start),
-            test_end=pd.Timestamp(test_end),
-        ))
+        out.append(
+            Window(
+                label=f"test_{i}",
+                train_start=pd.Timestamp(train_start),
+                train_end=pd.Timestamp(train_end),
+                test_start=pd.Timestamp(test_start),
+                test_end=pd.Timestamp(test_end),
+            )
+        )
         train_start = train_start + step
         i += 1
     return out
