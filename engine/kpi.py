@@ -7,7 +7,7 @@ ANNUALIZATION = 252
 RISK_FREE = 0.0
 
 
-def _daily_returns(equity: pd.Series) -> np.ndarray:
+def _daily_returns(equity: pd.Series) -> np.ndarray:  # type: ignore
     return equity.pct_change().dropna().to_numpy()
 
 
@@ -55,3 +55,63 @@ def compute_risk_adjusted_kpis(equity: pd.Series) -> dict[str, float]:
     else:
         calmar = float(cagr / abs(max_dd))
     return {"sharpe": sharpe, "sortino": sortino, "calmar": calmar}
+
+
+def compute_drawdown_kpis(equity: pd.Series) -> dict[str, float]:
+    peak = equity.cummax()
+    dd = equity / peak - 1.0
+    max_dd = float(dd.min())
+    avg_dd = float(dd[dd < 0].mean()) if (dd < 0).any() else 0.0
+    in_dd = (dd < 0).to_numpy()
+    durations: list[int] = []
+    streak = 0
+    for v in in_dd:
+        if v:
+            streak += 1
+        else:
+            if streak > 0:
+                durations.append(streak)
+            streak = 0
+    if streak > 0:
+        durations.append(streak)
+    dd_duration_days = max(durations) if durations else 0
+    return {
+        "max_dd": max_dd,
+        "avg_dd": avg_dd,
+        "dd_duration_days": float(dd_duration_days),
+    }
+
+
+def compute_trade_kpis(pnls: np.ndarray) -> dict[str, float]:  # type: ignore
+    n = len(pnls)
+    if n == 0:
+        return {
+            "n_trades": 0,
+            "win_rate": 0.0,
+            "avg_win": 0.0,
+            "avg_loss": 0.0,
+            "profit_factor": 0.0,
+            "expectancy": 0.0,
+        }
+    wins = pnls[pnls > 0]
+    losses = pnls[pnls < 0]
+    win_rate = float(len(wins) / n)
+    avg_win = float(wins.mean()) if len(wins) > 0 else 0.0
+    avg_loss = float(losses.mean()) if len(losses) > 0 else 0.0
+    gross_profit = float(wins.sum())
+    gross_loss = float(-losses.sum())
+    if gross_loss == 0 and gross_profit == 0:
+        pf = 0.0
+    elif gross_loss == 0:
+        pf = float("inf")
+    else:
+        pf = gross_profit / gross_loss
+    expectancy = float(pnls.mean())
+    return {
+        "n_trades": n,
+        "win_rate": win_rate,
+        "avg_win": avg_win,
+        "avg_loss": avg_loss,
+        "profit_factor": pf,
+        "expectancy": expectancy,
+    }
