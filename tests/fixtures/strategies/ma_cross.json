@@ -1,0 +1,24 @@
+{
+  "name": "MA cross with RSI filter",
+  "universe": "SET100",
+  "parameters": [
+    { "name": "fast", "type": "int", "default": 20, "range": [5, 50, 1] },
+    { "name": "slow", "type": "int", "default": 50, "range": [20, 200, 5] }
+  ],
+  "entry_rules": { "op": "AND", "conditions": [
+    { "lhs": { "fn": "SMA", "args": ["close", "$fast"] },
+      "op":  "crosses_above",
+      "rhs": { "fn": "SMA", "args": ["close", "$slow"] } },
+    { "lhs": { "fn": "RSI", "args": ["close", 14] }, "op": "<", "rhs": 70 }
+  ]},
+  "exit_rules": { "op": "OR", "conditions": [
+    { "lhs": { "fn": "SMA", "args": ["close", "$fast"] },
+      "op":  "crosses_below",
+      "rhs": { "fn": "SMA", "args": ["close", "$slow"] } },
+    { "type": "stop_loss", "pct": -5 }
+  ]},
+  "execution": {
+    "commission_pct": 0.15, "slippage_bps": 5, "fill": "next_open",
+    "sizing": { "type": "pct_equity", "value": 10 }
+  }
+}
