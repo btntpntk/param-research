@@ -10,6 +10,6 @@
   ]},
   "execution": {
     "commission_pct": 0.15, "slippage_bps": 5, "fill": "next_open",
-    "sizing": { "type": "pct_equity", "value": 10 }
+    "sizing": { "type": "pct_equity", "value": 100 }
   }
 }
