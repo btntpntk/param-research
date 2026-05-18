@@ -23,6 +23,7 @@ def build_app(state_factory: Callable[[], AppState]) -> FastAPI:
         indicator_routes,
         job_routes,
         optimize_routes,
+        run_routes,
         strategy_routes,
         universe_routes,
     )
@@ -34,6 +35,7 @@ def build_app(state_factory: Callable[[], AppState]) -> FastAPI:
     app.include_router(backtest_routes.router)
     app.include_router(optimize_routes.router)
     app.include_router(job_routes.router)
+    app.include_router(run_routes.router)
     return app
 
 
