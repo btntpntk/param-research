@@ -9,7 +9,7 @@ import pandas as pd
 
 from engine.indicators.api import IndicatorRegistry, RegistryError
 from engine.strategy.errors import CompileError
-from engine.strategy.model import IndicatorCall
+from engine.strategy.model import Comparison, IndicatorCall
 
 _VALID_FIELDS = {"open", "high", "low", "close", "volume"}
 
@@ -98,4 +98,46 @@ def evaluate_expression(expr: Any, ctx: CompilerContext) -> npt.NDArray[np.float
         code="UNSUPPORTED_EXPRESSION",
         message=f"Unsupported expression type: {type(expr).__name__}",
         details={},
+    )
+
+
+_OPS = {
+    ">": lambda a, b: a > b,
+    "<": lambda a, b: a < b,
+    ">=": lambda a, b: a >= b,
+    "<=": lambda a, b: a <= b,
+    "==": lambda a, b: a == b,
+}
+
+
+def _crosses(
+    prev_lhs: npt.NDArray[np.floating[Any]],
+    prev_rhs: npt.NDArray[np.floating[Any]],
+    lhs: npt.NDArray[np.floating[Any]],
+    rhs: npt.NDArray[np.floating[Any]],
+    *,
+    above: bool,
+) -> npt.NDArray[np.bool_]:
+    n = len(lhs)
+    out = np.zeros(n, dtype=bool)
+    if above:
+        out[1:] = (prev_lhs[1:] <= prev_rhs[1:]) & (lhs[1:] > rhs[1:])
+    else:
+        out[1:] = (prev_lhs[1:] >= prev_rhs[1:]) & (lhs[1:] < rhs[1:])
+    return out
+
+
+def evaluate_comparison(cmp: Comparison, ctx: CompilerContext) -> npt.NDArray[np.bool_]:
+    lhs = evaluate_expression(cmp.lhs, ctx)
+    rhs = evaluate_expression(cmp.rhs, ctx)
+    if cmp.op in _OPS:
+        return np.asarray(_OPS[cmp.op](lhs, rhs), dtype=bool)
+    if cmp.op == "crosses_above":
+        return _crosses(np.roll(lhs, 1), np.roll(rhs, 1), lhs, rhs, above=True)
+    if cmp.op == "crosses_below":
+        return _crosses(np.roll(lhs, 1), np.roll(rhs, 1), lhs, rhs, above=False)
+    raise CompileError(
+        code="UNKNOWN_OPERATOR",
+        message=f"Operator {cmp.op!r} is not supported",
+        details={"op": cmp.op},
     )
