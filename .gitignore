@@ -24,8 +24,8 @@ build/
 .pnpm-store/
 
 # Workspace data — never commit prices, runs, or caches
-data/
-runs/
+/data/
+/runs/
 
 # OS
 .DS_Store
