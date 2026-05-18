@@ -9,7 +9,7 @@ import pandas as pd
 
 from engine.indicators.api import IndicatorRegistry, RegistryError
 from engine.strategy.errors import CompileError
-from engine.strategy.model import Comparison, IndicatorCall
+from engine.strategy.model import BuiltinExit, Comparison, Group, IndicatorCall
 
 _VALID_FIELDS = {"open", "high", "low", "close", "volume"}
 
@@ -141,3 +141,20 @@ def evaluate_comparison(cmp: Comparison, ctx: CompilerContext) -> npt.NDArray[np
         message=f"Operator {cmp.op!r} is not supported",
         details={"op": cmp.op},
     )
+
+
+def evaluate_group(group: Group, ctx: CompilerContext) -> npt.NDArray[np.bool_]:
+    n = len(ctx.df)
+    results: list[npt.NDArray[np.bool_]] = []
+    for cond in group.conditions:
+        if isinstance(cond, Group):
+            results.append(evaluate_group(cond, ctx))
+        elif isinstance(cond, BuiltinExit):
+            results.append(np.zeros(n, dtype=bool))
+        else:
+            results.append(evaluate_comparison(cond, ctx))
+    if not results:
+        return np.ones(n, dtype=bool) if group.op == "AND" else np.zeros(n, dtype=bool)
+    stacked = np.stack(results)
+    result = np.all(stacked, axis=0) if group.op == "AND" else np.any(stacked, axis=0)
+    return np.asarray(result, dtype=bool)
