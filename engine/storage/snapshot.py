@@ -4,7 +4,7 @@ import hashlib
 import json
 from typing import Any, cast
 
-import pandas as pd  # type: ignore[import-untyped]
+import pandas as pd
 
 
 def hash_prices(prices: dict[str, pd.DataFrame]) -> str:
