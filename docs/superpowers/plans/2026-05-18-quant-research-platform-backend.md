@@ -2163,7 +2163,7 @@ def test_roc_period_5(reg):
     arr = np.array([100.0, 101, 102, 103, 104, 105, 110, 115, 120, 125])
     out = roc(arr, period=5)
     np.testing.assert_allclose(out[5], (105 - 100) / 100 * 100)
-    np.testing.assert_allclose(out[9], (125 - 105) / 105 * 100)
+    np.testing.assert_allclose(out[9], (125 - 104) / 104 * 100)
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
