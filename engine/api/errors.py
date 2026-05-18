@@ -34,6 +34,10 @@ def install_handlers(app: FastAPI) -> None:
             content=_err("VALIDATION_ERROR", "Invalid input", {"errors": exc.errors()}),
         )
 
+    @app.exception_handler(ValueError)
+    async def _value(_req: Request, exc: ValueError) -> JSONResponse:
+        return JSONResponse(status_code=400, content=_err("VALIDATION_ERROR", str(exc)))
+
     @app.exception_handler(HTTPException)
     async def _http(_req: Request, exc: HTTPException) -> JSONResponse:
         return JSONResponse(
