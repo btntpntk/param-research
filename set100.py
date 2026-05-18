@@ -4,7 +4,11 @@ Replace TICKERS with the real list. SECTORS is optional.
 """
 
 TICKERS: list[str] = [
-    "PTT.BK", "CPALL.BK", "ADVANC.BK", "AOT.BK", "BBL.BK",
+    "PTT.BK",
+    "CPALL.BK",
+    "ADVANC.BK",
+    "AOT.BK",
+    "BBL.BK",
 ]
 
 SECTORS: dict[str, str] | None = {
