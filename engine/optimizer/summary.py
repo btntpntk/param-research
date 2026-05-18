@@ -20,5 +20,13 @@ def best_combo(df: pd.DataFrame, *, metric: str, window: str) -> dict[str, Any]:
         raise ValueError(f"All {col} values are NaN")
     row = sliced.loc[sliced[col].idxmax()]
     param_cols = [c for c in df.columns if c.startswith("param_") and c != "param___default__"]
-    params = {c[len("param_"):]: row[c].item() if hasattr(row[c], "item") else row[c] for c in param_cols}
-    return {"combo_id": int(row["combo_id"]), "params": params, "metric": metric, "value": float(row[col])}
+    params = {}
+    for c in param_cols:
+        val = row[c].item() if hasattr(row[c], "item") else row[c]
+        params[c[len("param_") :]] = val
+    return {
+        "combo_id": int(row["combo_id"]),
+        "params": params,
+        "metric": metric,
+        "value": float(row[col]),
+    }
