@@ -9,7 +9,13 @@ import pandas as pd
 
 from engine.indicators.api import IndicatorRegistry, RegistryError
 from engine.strategy.errors import CompileError
-from engine.strategy.model import BuiltinExit, Comparison, Group, IndicatorCall
+from engine.strategy.model import (
+    BuiltinExit,
+    Comparison,
+    Group,
+    IndicatorCall,
+    Strategy,
+)
 
 _VALID_FIELDS = {"open", "high", "low", "close", "volume"}
 
@@ -158,3 +164,55 @@ def evaluate_group(group: Group, ctx: CompilerContext) -> npt.NDArray[np.bool_]:
     stacked = np.stack(results)
     result = np.all(stacked, axis=0) if group.op == "AND" else np.any(stacked, axis=0)
     return np.asarray(result, dtype=bool)
+
+
+@dataclass(frozen=True)
+class CompiledStrategy:
+    entries: npt.NDArray[np.bool_]
+    exits: npt.NDArray[np.bool_]
+    stop_loss_pct: float | None
+    take_profit_pct: float | None
+
+
+def _extract_exit_levels(group: Group) -> tuple[float | None, float | None]:
+    sl = tp = None
+    for cond in group.conditions:
+        if isinstance(cond, Group):
+            inner_sl, inner_tp = _extract_exit_levels(cond)
+            sl = inner_sl if sl is None else sl
+            tp = inner_tp if tp is None else tp
+        elif isinstance(cond, BuiltinExit):
+            if cond.type == "stop_loss":
+                sl = cond.pct
+            elif cond.type == "take_profit":
+                tp = cond.pct
+    return sl, tp
+
+
+def compile_strategy(
+    strategy: Strategy,
+    *,
+    df: pd.DataFrame,
+    params: dict[str, int | float],
+    registry: IndicatorRegistry,
+) -> CompiledStrategy:
+    declared = strategy.parameter_names()
+    extra = set(params) - declared
+    if extra:
+        raise CompileError(
+            code="UNKNOWN_PARAMETER",
+            message=f"Params not declared: {sorted(extra)}",
+            details={"extra": sorted(extra)},
+        )
+    for p in strategy.parameters:
+        params.setdefault(p.name, p.default)
+    ctx = CompilerContext(df=df, params=dict(params), registry=registry)
+    entries = evaluate_group(strategy.entry_rules, ctx)
+    exits = evaluate_group(strategy.exit_rules, ctx)
+    sl, tp = _extract_exit_levels(strategy.exit_rules)
+    return CompiledStrategy(
+        entries=entries.astype(bool, copy=False),
+        exits=exits.astype(bool, copy=False),
+        stop_loss_pct=sl,
+        take_profit_pct=tp,
+    )
