@@ -1,0 +1,24 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from fastapi import FastAPI
+
+from engine.api.deps import AppState
+from engine.api.errors import install_handlers
+
+
+def build_app(state_factory: Callable[[], AppState]) -> FastAPI:
+    app = FastAPI(title="Quant Research Platform")
+    app.state.app_state = state_factory()
+    install_handlers(app)
+
+    @app.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    return app
+
+
+def get_state(app: FastAPI) -> AppState:
+    return app.state.app_state  # type: ignore[no-any-return]
