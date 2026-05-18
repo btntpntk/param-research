@@ -71,6 +71,9 @@ dependencies = [
     "python-multipart>=0.0.9",
     "sse-starlette>=2.1,<3",
     "numba>=0.60,<0.61",
+    # Pinned because vectorbt 0.26 uses plotly.graph_objects.Heatmapgl,
+    # removed in plotly 6.x. Remove this pin when upgrading vectorbt.
+    "plotly>=5.0,<6",
 ]
 
 [dependency-groups]
