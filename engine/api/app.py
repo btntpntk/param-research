@@ -17,12 +17,19 @@ def build_app(state_factory: Callable[[], AppState]) -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    from engine.api import data_routes, indicator_routes, strategy_routes, universe_routes
+    from engine.api import (
+        backtest_routes,
+        data_routes,
+        indicator_routes,
+        strategy_routes,
+        universe_routes,
+    )
 
     app.include_router(universe_routes.router)
     app.include_router(data_routes.router)
     app.include_router(indicator_routes.router)
     app.include_router(strategy_routes.router)
+    app.include_router(backtest_routes.router)
     return app
 
 
