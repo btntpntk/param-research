@@ -14,10 +14,14 @@ FIX = Path(__file__).resolve().parents[1] / "fixtures" / "strategies"
 
 
 def _register_future(reg: IndicatorRegistry) -> None:
-    @indicator(name="FUTURE_CLOSE", category="custom",
-               inputs=[("series", "price")],
-               params=[("shift", "int", 5, (1, 50))],
-               outputs=["value"], registry=reg)
+    @indicator(
+        name="FUTURE_CLOSE",
+        category="custom",
+        inputs=[("series", "price")],
+        params=[("shift", "int", 5, (1, 50))],
+        outputs=["value"],
+        registry=reg,
+    )
     def fut(series, shift=5):
         out = np.full_like(series, np.nan, dtype=float)
         if shift >= len(series):
@@ -42,7 +46,8 @@ def test_future_peeking_detected_by_assertion(sample_prices):
 
 
 def test_honest_indicator_passes(sample_prices):
-    reg = IndicatorRegistry(); register_all_builtins(reg)
+    reg = IndicatorRegistry()
+    register_all_builtins(reg)
     sma = reg.get("SMA").fn
     df = next(iter(sample_prices.values()))
     val = sma(df["close"].to_numpy(), 5)

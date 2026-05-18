@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
+import numpy.typing as npt
 
 
 class LookAheadDetected(Exception):
@@ -8,10 +11,10 @@ class LookAheadDetected(Exception):
 
 
 def assert_no_lookahead(
-    entries: np.ndarray,
+    entries: npt.NDArray[np.bool_],
     *,
-    indicator_value: np.ndarray,
-    close: np.ndarray,
+    indicator_value: npt.NDArray[np.floating[Any]],
+    close: npt.NDArray[np.floating[Any]],
     threshold: float = 0.80,
 ) -> None:
     """Detect indicators whose value at bar t correlates with FUTURE close.
