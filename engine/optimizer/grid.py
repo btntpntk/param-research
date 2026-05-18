@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import itertools
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Iterator, TypedDict
+from typing import TypedDict
 
 
 class AxisSpec(TypedDict):
