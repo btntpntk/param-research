@@ -115,3 +115,37 @@ def compute_trade_kpis(pnls: np.ndarray) -> dict[str, float]:  # type: ignore
         "profit_factor": pf,
         "expectancy": expectancy,
     }
+
+
+KPI_NAMES = (
+    "cagr",
+    "total_return",
+    "annualized_return",
+    "sharpe",
+    "sortino",
+    "calmar",
+    "max_dd",
+    "avg_dd",
+    "dd_duration_days",
+    "win_rate",
+    "profit_factor",
+    "avg_win",
+    "avg_loss",
+    "expectancy",
+    "n_trades",
+)
+
+
+def compute_all_kpis(portfolio) -> dict[str, float]:  # type: ignore
+    equity = portfolio.value()
+    if hasattr(equity, "iloc") and equity.ndim == 2:
+        equity = equity.sum(axis=1)
+    equity = pd.Series(equity)
+    trades = portfolio.trades.records_readable
+    pnls = trades["PnL"].to_numpy() if len(trades) > 0 else np.array([], dtype=float)
+    out: dict[str, float] = {}
+    out.update(compute_return_kpis(equity))
+    out.update(compute_risk_adjusted_kpis(equity))
+    out.update(compute_drawdown_kpis(equity))
+    out.update(compute_trade_kpis(pnls))
+    return {k: out[k] for k in KPI_NAMES}
