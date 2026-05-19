@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -9,21 +11,24 @@ from engine.indicators.api import IndicatorRegistry
 from engine.indicators.builtin import register_all_builtins
 from engine.optimizer.job import JobManager
 from engine.storage.paths import Paths
-from engine.storage.runs import RunIndex, RunRecord
 
 
 @pytest.fixture
 def client(tmp_path):
     paths = Paths(workspace=tmp_path)
     paths.ensure()
-    idx = RunIndex(paths)
-    idx.append(
-        RunRecord(
-            "opt_2026-05-18_a",
-            "optimization",
-            "2026-05-18T10:00:00+07:00",
-            "ma",
-            "completed",
+    # Seed a real on-disk run so the /runs read-time rebuild picks it up.
+    run_dir = paths.run_dir("opt_2026-05-18_a")
+    run_dir.mkdir(parents=True, exist_ok=True)
+    (run_dir / "metadata.json").write_text(
+        json.dumps(
+            {
+                "id": "opt_2026-05-18_a",
+                "type": "optimization",
+                "created_at": "2026-05-18T10:00:00+07:00",
+                "status": "completed",
+                "strategy_snapshot": {"name": "ma"},
+            }
         )
     )
     reg = IndicatorRegistry()

@@ -13,7 +13,14 @@ router = APIRouter(prefix="/runs", tags=["runs"])
 @router.get("")
 def list_runs(request: Request) -> dict[str, Any]:
     paths = request.app.state.app_state.paths
-    records = RunIndex(paths).list()
+    # Rebuild from disk on every read. JobManager doesn't currently append to
+    # the catalog when jobs start/finish, so the index drifts. For a local
+    # single-user tool with at most a few hundred runs, scanning every
+    # metadata.json on each read is milliseconds and removes a whole class of
+    # "where did my runs go?" bugs.
+    index = RunIndex(paths)
+    index.rebuild()
+    records = index.list()
     return {"runs": [r.__dict__ for r in records]}
 
 
