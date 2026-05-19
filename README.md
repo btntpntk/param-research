@@ -25,22 +25,26 @@ Architectural emphasis: **fast** — single machine, vectorized engine, real con
 
 - **Python 3.12** (managed by [uv](https://docs.astral.sh/uv/))
 - **Node 20.x** + pnpm 9.x (`corepack prepare pnpm@9.15.4 --activate`)
-- ~8 GB free RAM recommended (Monaco + Turbopack first compile is heavy)
+- **8 GB RAM is enough** if you use the recommended startup script (see below). Don't run `pnpm dev` and the backend simultaneously on 8 GB — the production build path keeps total memory under ~1.5 GB.
 
-### Run it locally — two terminals
+### Run it (recommended) — one script
 
 ```bash
-# Terminal 1 — backend
 cd /Users/btn/research_platform
-uv sync                              # one-time, installs Python deps
-uv run python -m engine              # uvicorn on 127.0.0.1:8000
+uv sync && (cd web && pnpm install)  # one-time setup
+./scripts/start.sh                   # production mode: backend + frontend, ~1.5 GB total
 ```
 
+The script kills any stale Next/Python processes first, builds the frontend if needed, starts the backend in the background, waits for `/health`, then runs `next start` (production runtime — no compile, no HMR, light memory). Hit Ctrl-C to shut both down cleanly.
+
+Open <http://127.0.0.1:3000>.
+
+### Other modes
+
 ```bash
-# Terminal 2 — frontend
-cd /Users/btn/research_platform/web
-pnpm install                         # one-time
-pnpm dev                             # http://127.0.0.1:3000 (proxies /api/* to backend)
+./scripts/start.sh dev      # development mode: pnpm dev + backend (heavier; only when editing code)
+./scripts/start.sh build    # one-shot production build of the frontend
+./scripts/start.sh kill     # kill all platform processes
 ```
 
 Browser smoke check:
@@ -49,8 +53,6 @@ Browser smoke check:
 curl http://127.0.0.1:8000/health    # → {"status":"ok"}
 curl http://127.0.0.1:8000/universe  # → {"tickers":["PTT.BK","CPALL.BK",...]}
 ```
-
-Open <http://127.0.0.1:3000> and you should see the dashboard with the TopNav (Dashboard / Strategies / Indicators / Optimize / Runs / Settings).
 
 ---
 
@@ -302,6 +304,8 @@ Playwright's `webServer` config owns the lifecycle of both servers and shuts the
   - CellDrawer (F34) — switched from `useMutation` + `useEffect` to `useQuery` with `enabled: open && !!params`. Sidesteps both ESLint and the re-fire-on-reopen subtlety.
 - **`window` state collision** — `HeatmapViewer` had a `window` state variable shadowing the browser global. Renamed to `win`.
 - **Dev-server-per-task = memory blowup** — first attempt at Plan B execution crashed the machine twice from stacked Next.js / Turbopack / Monaco compilations on top of the running backend. Plan B was completed under strict rules: no `pnpm dev`, no `pnpm test:e2e`, only `pnpm exec tsc --noEmit` + `./scripts/check.sh` between tasks. E2E test files written but execution deferred to the user.
+- **Turbopack panics with `os error 35` on 8 GB Macs** — Next 16 ships Turbopack as the default bundler, and it spawns one Node child per PostCSS loader invocation. With leftover zombie processes from a prior crashed session, the kernel returns EAGAIN ("resource temporarily unavailable") and Turbopack panics on `globals.css`. Permanent fix: `pnpm dev --webpack` (Webpack uses one persistent worker pool) plus `NODE_OPTIONS='--max-old-space-size=3072'` to cap heap. Codified in `web/package.json` and `scripts/start.sh`.
+- **Monaco is lazy-loaded via `next/dynamic`** — `@monaco-editor/react` is ~5 MB minified plus language workers. Importing it directly puts it in every page's initial JS chunk. Now it's `dynamic(() => import("@monaco-editor/react"), { ssr: false, loading: ... })` so it only loads when the user actually navigates to `/indicators/[name]`. Smaller dashboard payload + dramatically lower peak dev compile memory.
 - **Heatmap is hand-rolled SVG, not a chart library** — `HeatmapGrid` is ~120 lines of plain SVG with `d3-scale` for color interpolation. Total control over click-to-drill, KPI dropdown live re-render, and cell tooltips, without pulling in a multi-MB chart lib.
 
 ---
