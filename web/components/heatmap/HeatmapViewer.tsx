@@ -25,8 +25,6 @@ const KPIS = [
   "n_trades",
 ];
 
-const LOWER_IS_BETTER = new Set(["max_dd", "avg_dd", "dd_duration_days"]);
-
 export function HeatmapViewer({
   rows,
   onCellClick,
@@ -53,7 +51,6 @@ export function HeatmapViewer({
   const [win, setWin] = useState<string>(windows[0] ?? "full");
 
   const sliced = useMemo(() => rows.filter((r) => r.window === win), [rows, win]);
-  const kind = LOWER_IS_BETTER.has(kpi) ? "sequential" : "diverging";
 
   if (paramNames.length === 0)
     return <p className="text-text-muted">No parameter columns in heatmap.</p>;
@@ -72,7 +69,6 @@ export function HeatmapViewer({
           xParam={xParam}
           yParam={yParam}
           kpi={kpi}
-          kind={kind}
           onCellClick={onCellClick}
         />
       </div>
