@@ -1,5 +1,13 @@
 "use client";
-import { LineChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts";
+import {
+  LineChart,
+  Line,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+} from "recharts";
 
 export function EquityChart({ data }: { data: { date: string; value: number }[] }) {
   if (data.length === 0) return <p className="text-text-muted">No equity data.</p>;
@@ -13,9 +21,18 @@ export function EquityChart({ data }: { data: { date: string; value: number }[] 
           <Tooltip
             labelFormatter={(d) => d}
             formatter={(v: number) => v.toLocaleString()}
-            contentStyle={{ background: "var(--color-surface)", border: "1px solid var(--color-border)" }}
+            contentStyle={{
+              background: "var(--color-surface)",
+              border: "1px solid var(--color-border)",
+            }}
           />
-          <Line type="monotone" dataKey="value" stroke="var(--color-accent)" strokeWidth={2} dot={false} />
+          <Line
+            type="monotone"
+            dataKey="value"
+            stroke="var(--color-accent)"
+            strokeWidth={2}
+            dot={false}
+          />
         </LineChart>
       </ResponsiveContainer>
     </div>
