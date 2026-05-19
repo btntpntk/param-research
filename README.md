@@ -141,10 +141,11 @@ Designed for someone who knows trading but not Python:
 
 **Frontend**
 - Next.js 16 (App Router, typed routes) · React 19 · TypeScript strict
+- **Webpack** for dev/build (opted out of Turbopack via `--webpack` — Turbopack's per-loader subprocess pool blows up on 8 GB machines)
 - Tailwind v4 (CSS variables in `@theme inline { ... }`)
 - Radix UI primitives (Select, Dialog, Dropdown, Tabs, Toast — deliberately not shadcn's default look)
 - TanStack Query 5 · Zod 3 · React Hook Form 7
-- `@monaco-editor/react` for custom-indicator editing
+- `@monaco-editor/react` lazy-loaded via `next/dynamic` so it stays out of the initial chunk
 - `hyparquet` for client-side Parquet decode
 - `d3-scale` + hand-rolled SVG for the heatmap
 - Recharts for equity curves
@@ -182,7 +183,9 @@ Designed for someone who knows trading but not Python:
 ├── README.md                                ← this file
 ├── set100.py                                ← user-provided universe (TICKERS + SECTORS)
 ├── pyproject.toml                           ← uv project config + Python deps
-├── scripts/check.sh                         ← backend gates: ruff + mypy + pytest
+├── scripts/
+│   ├── start.sh                             ← prod | dev | build | kill  (8 GB-friendly launcher)
+│   └── check.sh                             ← backend gates: ruff + mypy + pytest
 │
 ├── engine/                                  ← Python backend (Plan A)
 │   ├── __main__.py                          ← `python -m engine` entry-point
@@ -251,21 +254,16 @@ All green. No bundle size budget enforcement yet.
 
 ### E2E + visual + a11y (run manually — see safety note)
 
-**Important:** running `pnpm test:e2e` spawns the FastAPI backend + Next.js dev server + Chromium + Monaco. On a 16 GB machine with VS Code, Notion, and other heavy apps open, this can swap-thrash. Close non-essential apps first.
+**Important on 8 GB machines:** running `pnpm test:e2e` spawns the FastAPI backend + Next.js dev server + Chromium + Monaco. Close non-essential apps first (VS Code, Notion, etc.) and shut down the platform if it's running.
 
 ```bash
-# Kill anything stale
-pkill -f "next|engine|uvicorn" 2>/dev/null
-
+./scripts/start.sh kill          # clear any platform processes first
 cd web
 
 # First run records baselines for screens.spec.ts
 pnpm test:e2e tests/visual --update-snapshots
 
-# Then run everything
-pnpm test:e2e
-
-# Or one suite at a time (recommended for low-memory machines)
+# Then run everything (or one suite at a time on low-RAM machines)
 pnpm test:e2e tests/e2e/golden-path.spec.ts
 pnpm test:e2e tests/e2e/monaco.spec.ts
 pnpm test:e2e tests/e2e/optimize-flow.spec.ts
@@ -274,6 +272,57 @@ pnpm test:e2e tests/visual/screens.spec.ts
 ```
 
 Playwright's `webServer` config owns the lifecycle of both servers and shuts them down on exit.
+
+---
+
+## Troubleshooting
+
+### Mac freezes / lag during `pnpm dev`
+
+You're swap-thrashing. The platform is designed for production mode on 8 GB. Use:
+
+```bash
+./scripts/start.sh kill          # clear leaks
+./scripts/start.sh               # prod mode — ~1.5 GB total
+```
+
+`pnpm dev` is only for when you're actively editing TSX. Don't leave it running while you use the app.
+
+### `FATAL: An unexpected Turbopack error occurred. ... Resource temporarily unavailable (os error 35)`
+
+EAGAIN — your user process table is full of zombies from a previous crashed Next/Node session. Fix:
+
+```bash
+./scripts/start.sh kill
+ps -u "$USER" | wc -l            # if > 600, you still have zombies
+# if zombies remain, log out and back in (process table is per-session)
+```
+
+The platform's `pnpm dev` already opts out of Turbopack (`--webpack`), so this should only happen if you manually invoke `next dev --turbopack`. Don't.
+
+### "Persisting failed: Another write batch or compaction is already active"
+
+Same root cause as above — your machine is so resource-starved that even unrelated processes can't acquire locks. Run `./scripts/start.sh kill` and free memory before retrying.
+
+### `corepack` rejects pnpm with signature errors
+
+The corepack bundled with Node 20.13 has outdated pnpm signing keys. Install pnpm directly instead:
+
+```bash
+corepack prepare pnpm@9.15.4 --activate
+```
+
+This pins to pnpm 9.x — pnpm 11+ requires Node 22 which we don't use.
+
+### Backend imports fail after `uv sync`
+
+Verify the plotly pin landed:
+
+```bash
+uv pip list | grep -i plotly     # should show plotly < 6
+```
+
+vectorbt 0.26 needs plotly < 6 (uses removed `Heatmapgl` API). `pyproject.toml` pins it.
 
 ---
 
