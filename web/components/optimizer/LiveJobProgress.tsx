@@ -10,14 +10,17 @@ export function LiveJobProgress({ state }: { state: StreamState }) {
         <span className="text-sm font-medium">
           {state.status === "running" ? "Running" : state.status === "done" ? "Done" : state.status}
         </span>
-        <span className="font-mono text-sm text-text-muted">
+        <span className="text-text-muted font-mono text-sm">
           {state.completed} / {state.total} ({pct}%)
         </span>
       </div>
-      <div className="h-2 w-full overflow-hidden rounded bg-surface-2">
-        <div className="h-full bg-accent transition-[width] duration-200 ease-out" style={{ width: `${pct}%` }} />
+      <div className="bg-surface-2 h-2 w-full overflow-hidden rounded">
+        <div
+          className="bg-accent h-full transition-[width] duration-200 ease-out"
+          style={{ width: `${pct}%` }}
+        />
       </div>
-      {state.error && <p className="text-sm text-danger">{state.error}</p>}
+      {state.error && <p className="text-danger text-sm">{state.error}</p>}
     </Card>
   );
 }
