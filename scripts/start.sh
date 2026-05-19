@@ -14,16 +14,30 @@ cd "$(dirname "$0")/.."
 MODE="${1:-prod}"
 
 kill_stale() {
-  echo "→ killing stale processes…"
-  pkill -9 -f "next-server"     2>/dev/null || true
-  pkill -9 -f "next dev"        2>/dev/null || true
-  pkill -9 -f "next start"      2>/dev/null || true
-  pkill -9 -f "turbopack"       2>/dev/null || true
-  pkill -9 -f "uvicorn"         2>/dev/null || true
+  echo "→ killing stale processes by command pattern…"
+  pkill -9 -f "next-server"      2>/dev/null || true
+  pkill -9 -f "next dev"         2>/dev/null || true
+  pkill -9 -f "next start"       2>/dev/null || true
+  pkill -9 -f "turbopack"        2>/dev/null || true
+  pkill -9 -f "uvicorn"          2>/dev/null || true
   pkill -9 -f "python -m engine" 2>/dev/null || true
+
+  # Catch orphans whose command line is just "Python" — these are children of a
+  # dead `uv run` parent and still hold the socket. Kill by port instead.
+  for port in 8000 3000; do
+    pids=$(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null || true)
+    if [ -n "$pids" ]; then
+      echo "→ killing leftover listener on :$port (pid=$pids)"
+      echo "$pids" | xargs kill -9 2>/dev/null || true
+    fi
+  done
+
   sleep 2
   echo "→ remaining platform processes:"
   ps -u "$USER" -o pid,command | grep -iE "next|engine|uvicorn|turbopack" | grep -v grep || echo "  (none)"
+  echo "→ ports 8000 / 3000:"
+  lsof -nP -iTCP:8000 -sTCP:LISTEN 2>/dev/null || echo "  :8000 free"
+  lsof -nP -iTCP:3000 -sTCP:LISTEN 2>/dev/null || echo "  :3000 free"
 }
 
 case "$MODE" in
