@@ -12,7 +12,14 @@ export type GridProps = {
   onCellClick?: (combo_id: number, params: Record<string, number>) => void;
 };
 
-export function HeatmapGrid({ rows, xParam, yParam, kpi, kind = "diverging", onCellClick }: GridProps) {
+export function HeatmapGrid({
+  rows,
+  xParam,
+  yParam,
+  kpi,
+  kind = "diverging",
+  onCellClick,
+}: GridProps) {
   const { xs, ys, valueByXY, paramsByXY } = useMemo(() => {
     const xSet = new Set<number>();
     const ySet = new Set<number>();
@@ -40,7 +47,11 @@ export function HeatmapGrid({ rows, xParam, yParam, kpi, kind = "diverging", onC
   }, [rows, xParam, yParam, kpi]);
 
   const colorFor = useMemo(
-    () => buildColormap(rows.map((r) => r[`kpi_${kpi}`] as number | null), kind),
+    () =>
+      buildColormap(
+        rows.map((r) => r[`kpi_${kpi}`] as number | null),
+        kind,
+      ),
     [rows, kpi, kind],
   );
 
@@ -49,23 +60,48 @@ export function HeatmapGrid({ rows, xParam, yParam, kpi, kind = "diverging", onC
   const padTop = 30;
   const width = padLeft + xs.length * cellSize + 10;
   const height = padTop + ys.length * cellSize + 10;
-  if (xs.length === 0 || ys.length === 0) return <p className="text-text-muted">Not enough data to render.</p>;
+  if (xs.length === 0 || ys.length === 0)
+    return <p className="text-text-muted">Not enough data to render.</p>;
 
   return (
-    <svg width={width} height={height} role="img" aria-label={`Heatmap of ${kpi} over ${xParam} and ${yParam}`}>
+    <svg
+      width={width}
+      height={height}
+      role="img"
+      aria-label={`Heatmap of ${kpi} over ${xParam} and ${yParam}`}
+    >
       {xs.map((x, ix) => (
-        <text key={`x-${x}`} x={padLeft + ix * cellSize + cellSize / 2} y={padTop - 6}
-              textAnchor="middle" fontSize="10" fill="var(--color-text-muted)">{x}</text>
+        <text
+          key={`x-${x}`}
+          x={padLeft + ix * cellSize + cellSize / 2}
+          y={padTop - 6}
+          textAnchor="middle"
+          fontSize="10"
+          fill="var(--color-text-muted)"
+        >
+          {x}
+        </text>
       ))}
       {ys.map((y, iy) => (
-        <text key={`y-${y}`} x={padLeft - 6} y={padTop + iy * cellSize + cellSize / 2 + 4}
-              textAnchor="end" fontSize="10" fill="var(--color-text-muted)">{y}</text>
+        <text
+          key={`y-${y}`}
+          x={padLeft - 6}
+          y={padTop + iy * cellSize + cellSize / 2 + 4}
+          textAnchor="end"
+          fontSize="10"
+          fill="var(--color-text-muted)"
+        >
+          {y}
+        </text>
       ))}
       {ys.map((y, iy) =>
         xs.map((x, ix) => {
           const v = valueByXY.get(`${x}|${y}`);
           return (
-            <g key={`${x}-${y}`} transform={`translate(${padLeft + ix * cellSize}, ${padTop + iy * cellSize})`}>
+            <g
+              key={`${x}-${y}`}
+              transform={`translate(${padLeft + ix * cellSize}, ${padTop + iy * cellSize})`}
+            >
               <rect
                 width={cellSize - 1}
                 height={cellSize - 1}
@@ -76,14 +112,22 @@ export function HeatmapGrid({ rows, xParam, yParam, kpi, kind = "diverging", onC
                   if (!onCellClick) return;
                   const cellParams = paramsByXY.get(`${x}|${y}`);
                   if (cellParams) {
-                    const row = rows.find((r) => r[`param_${xParam}`] === x && r[`param_${yParam}`] === y);
+                    const row = rows.find(
+                      (r) => r[`param_${xParam}`] === x && r[`param_${yParam}`] === y,
+                    );
                     if (row) onCellClick(row.combo_id, cellParams);
                   }
                 }}
               >
                 <title>{`${xParam}=${x}, ${yParam}=${y}, ${kpi}=${v ?? "NaN"}`}</title>
               </rect>
-              <text x={cellSize / 2} y={cellSize / 2 + 3} textAnchor="middle" fontSize="9" fill="var(--color-text)">
+              <text
+                x={cellSize / 2}
+                y={cellSize / 2 + 3}
+                textAnchor="middle"
+                fontSize="9"
+                fill="var(--color-text)"
+              >
                 {v == null || !Number.isFinite(v) ? "" : v.toFixed(2)}
               </text>
             </g>

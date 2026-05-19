@@ -33,12 +33,18 @@ export function CellDrawer({
       <DialogContent className="max-w-3xl">
         <DialogTitle className="mb-3">Combo #{combo_id ?? "?"}</DialogTitle>
         {params && (
-          <p className="mb-4 font-mono text-xs text-text-muted">
-            {Object.entries(params).map(([k, v]) => `${k}=${v}`).join("  ")}
+          <p className="text-text-muted mb-4 font-mono text-xs">
+            {Object.entries(params)
+              .map(([k, v]) => `${k}=${v}`)
+              .join("  ")}
           </p>
         )}
         {bt.isLoading && <p className="text-text-muted">Running single-combo backtest…</p>}
-        {bt.isError && <p className="text-sm text-danger">{(bt.error as { message?: string }).message ?? "Backtest failed"}</p>}
+        {bt.isError && (
+          <p className="text-danger text-sm">
+            {(bt.error as { message?: string }).message ?? "Backtest failed"}
+          </p>
+        )}
         {bt.data && (
           <div className="space-y-4">
             <KpiCards kpis={bt.data.kpis} />
@@ -46,7 +52,9 @@ export function CellDrawer({
           </div>
         )}
         <div className="mt-4 flex justify-end">
-          <Button variant="secondary" onClick={onClose}>Close</Button>
+          <Button variant="secondary" onClick={onClose}>
+            Close
+          </Button>
         </div>
       </DialogContent>
     </Dialog>
