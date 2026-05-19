@@ -26,7 +26,7 @@ def test_normalizes_columns_to_lowercase():
         ticker_mock = MagicMock()
         ticker_mock.history.return_value = _yahoo_frame()
         mock_yf.Ticker.return_value = ticker_mock
-        f = YahooFetcher(session=MagicMock())
+        f = YahooFetcher()
         df = f("PTT.BK")
     assert list(df.columns) == ["open", "high", "low", "close", "volume"]
 
@@ -36,7 +36,7 @@ def test_raises_PriceFetchError_on_empty_response():
         ticker_mock = MagicMock()
         ticker_mock.history.return_value = pd.DataFrame()
         mock_yf.Ticker.return_value = ticker_mock
-        f = YahooFetcher(session=MagicMock())
+        f = YahooFetcher()
         with pytest.raises(PriceFetchError, match="empty"):
             f("BAD.BK")
 
@@ -46,6 +46,6 @@ def test_raises_PriceFetchError_on_yfinance_exception():
         ticker_mock = MagicMock()
         ticker_mock.history.side_effect = RuntimeError("network down")
         mock_yf.Ticker.return_value = ticker_mock
-        f = YahooFetcher(session=MagicMock())
+        f = YahooFetcher()
         with pytest.raises(PriceFetchError, match="network down"):
             f("X.BK")

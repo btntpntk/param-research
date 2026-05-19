@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import pandas as pd
-import requests_cache
 import yfinance as yf  # type: ignore[import-untyped]
 
 from engine.data.fetch import PriceFetchError
@@ -10,15 +9,22 @@ _COLUMN_MAP = {"Open": "open", "High": "high", "Low": "low", "Close": "close", "
 
 
 class YahooFetcher:
-    """Adapter that calls yfinance.Ticker(...).history(...) with our cached session."""
+    """Adapter around yfinance.Ticker(...).history(...).
 
-    def __init__(self, session: requests_cache.CachedSession, period: str = "max"):
-        self._session = session
+    yfinance ≥ 0.2.40 uses curl_cffi internally to bypass Yahoo's TLS
+    fingerprinting. curl_cffi is incompatible with requests-cache
+    (different Session API), so we let yfinance manage its own HTTP
+    layer. Disk-backed HTTP caching from the original spec is dropped;
+    PriceStore's in-memory cache + yfinance's own retry logic are
+    sufficient for SET100-scale workloads.
+    """
+
+    def __init__(self, period: str = "max") -> None:
         self._period = period
 
     def __call__(self, ticker: str) -> pd.DataFrame:
         try:
-            t = yf.Ticker(ticker, session=self._session)
+            t = yf.Ticker(ticker)
             df: pd.DataFrame = t.history(period=self._period, auto_adjust=True)
         except Exception as exc:
             raise PriceFetchError(f"{ticker}: {exc}") from exc

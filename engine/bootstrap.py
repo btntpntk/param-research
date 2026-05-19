@@ -9,7 +9,6 @@ from fastapi import FastAPI
 
 from engine.api.app import build_app
 from engine.api.deps import AppState
-from engine.data.cache import build_cached_session
 from engine.data.fetch import PriceStore
 from engine.data.service import DataService
 from engine.data.yahoo import YahooFetcher
@@ -34,8 +33,7 @@ def build_app_for_workspace(
     if fetch_override is not None:
         fetcher: Callable[[str], pd.DataFrame] = fetch_override
     else:
-        session = build_cached_session(paths.yfinance_cache)
-        fetcher = YahooFetcher(session=session)
+        fetcher = YahooFetcher()
 
     store = PriceStore(fetch=fetcher)
     svc = DataService(paths=paths, store=store, tickers=universe.tickers)

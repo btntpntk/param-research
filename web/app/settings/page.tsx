@@ -67,8 +67,13 @@ export default function SettingsPage() {
             <span className="font-mono">
               {process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://127.0.0.1:8000"}
             </span>
-            . Change <span className="font-mono">NEXT_PUBLIC_BACKEND_URL</span> in your env and
-            restart the dev server to point elsewhere.
+            .{" "}
+            <span className="text-text-muted/80">
+              <span className="font-mono">NEXT_PUBLIC_BACKEND_URL</span> is baked into the bundle at
+              build time. To change it: stop the platform (
+              <span className="font-mono">./scripts/start.sh kill</span>), set the env var, then{" "}
+              <span className="font-mono">./scripts/start.sh build && ./scripts/start.sh</span>.
+            </span>
           </p>
         </Card>
       </main>
