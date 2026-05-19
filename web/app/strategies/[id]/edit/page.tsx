@@ -14,6 +14,7 @@ import { compileToJson } from "@/lib/strategy/compile-to-json";
 import { useIndicators } from "@/lib/hooks/useIndicators";
 import { useStrategy, usePutStrategy } from "@/lib/hooks/useStrategies";
 import { useToast } from "@/components/ui/Toast";
+import { BacktestForm } from "@/components/backtest/BacktestForm";
 
 export default function StrategyEditPage() {
   const params = useParams<{ id?: string }>();
@@ -148,6 +149,8 @@ export default function StrategyEditPage() {
             onChange={(e) => setState({ ...state, execution: e })}
           />
         </Card>
+
+        <BacktestForm state={state} />
       </main>
     </div>
   );
