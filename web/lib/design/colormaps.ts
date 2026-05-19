@@ -37,30 +37,56 @@ function pickTextColor(bg: string): string {
 }
 
 function makeScale(
-  finite: number[],
+  min: number,
+  max: number,
   kind: ColormapKind,
 ): ScaleLinear<string, string> | ScaleSequential<string> {
-  const [min, max] = extent(finite) as [number, number];
-  if (kind === "diverging") {
-    const absMax = Math.max(Math.abs(min), Math.abs(max));
+  // Degenerate range — single-value heatmap. scaleLinear collapses; nudge the
+  // domain so callers still get a valid color (the mid neutral).
+  if (min === max) {
+    const epsilon = Math.abs(min) > 0 ? Math.abs(min) * 1e-9 : 1e-9;
     return scaleLinear<string>()
-      .domain([-absMax, 0, absMax])
-      .range([COLORS.bad, COLORS.mid, COLORS.good])
-      .interpolate(interpolateRgb)
-      .clamp(true);
+      .domain([min - epsilon, min + epsilon])
+      .range([COLORS.mid, COLORS.mid]);
   }
+
   if (kind === "sequential-bad") {
-    // Higher absolute value = worse. Used for max_dd which is ≤ 0.
-    // Map [most-negative, least-negative] → [red, light].
+    // Lower (more negative) = worse. e.g. max_dd in [-0.5, -0.05] → red→mid.
     return scaleSequential<string>()
       .domain([min, max])
       .interpolator(interpolateRgb(COLORS.bad, COLORS.mid))
       .clamp(true);
   }
-  // sequential-good: low → mid grey, high → green
-  return scaleSequential<string>()
-    .domain([min, max])
-    .interpolator(interpolateRgb(COLORS.mid, COLORS.good))
+  if (kind === "sequential-good") {
+    // Higher = better. e.g. win_rate, n_trades → mid→green.
+    return scaleSequential<string>()
+      .domain([min, max])
+      .interpolator(interpolateRgb(COLORS.mid, COLORS.good))
+      .clamp(true);
+  }
+
+  // diverging — normalize to the actual data range, not a symmetric range
+  // around zero. Three cases:
+  //  1. All positive    → degrade to mid→green, full spectrum on the good side
+  //  2. All negative    → degrade to red→mid, full spectrum on the bad side
+  //  3. Crosses zero    → 3-stop red→mid(at 0)→green, asymmetric but with 0
+  //                       still pinned as the neutral midpoint
+  if (min >= 0) {
+    return scaleSequential<string>()
+      .domain([min, max])
+      .interpolator(interpolateRgb(COLORS.mid, COLORS.good))
+      .clamp(true);
+  }
+  if (max <= 0) {
+    return scaleSequential<string>()
+      .domain([min, max])
+      .interpolator(interpolateRgb(COLORS.bad, COLORS.mid))
+      .clamp(true);
+  }
+  return scaleLinear<string>()
+    .domain([min, 0, max])
+    .range([COLORS.bad, COLORS.mid, COLORS.good])
+    .interpolate(interpolateRgb)
     .clamp(true);
 }
 
@@ -79,9 +105,9 @@ export function buildColormap(
     };
   }
 
-  const scale = makeScale(finite, kind);
-  const [d0, d1] = scale.domain() as [number, number];
-  const domain: [number, number] = [d0, d1];
+  const [min, max] = extent(finite) as [number, number];
+  const scale = makeScale(min, max, kind);
+  const domain: [number, number] = [min, max];
 
   const fill = (v: number | null | undefined): string => {
     if (v == null || !Number.isFinite(v)) return COLORS.empty;

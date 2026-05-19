@@ -206,20 +206,22 @@ function ColorLegend({
 
   const stops = 12;
   const [d0, d1] = cmap.domain;
-  // For diverging, render the full symmetric range so 0 is visually centered.
-  // For sequential-*, render min..max.
-  const domain: [number, number] = kind === "diverging" ? [d0, d1] : [d0, d1];
+  const domain: [number, number] = [d0, d1];
   const step = (domain[1] - domain[0]) / stops;
   const cellW = width / stops;
+
+  // Always show min and max. For diverging metrics that cross zero, also pin
+  // a "0" tick at its actual position so the user can tell which side of the
+  // gradient is positive vs negative without doing arithmetic.
   const ticks: { value: number; x: number }[] = [
     { value: domain[0], x: 0 },
-    { value: (domain[0] + domain[1]) / 2, x: width / 2 },
     { value: domain[1], x: width },
   ];
   if (kind === "diverging" && domain[0] < 0 && domain[1] > 0) {
-    // Add a "0" tick for diverging metrics
     const zeroX = ((0 - domain[0]) / (domain[1] - domain[0])) * width;
-    ticks.splice(1, 1, { value: 0, x: zeroX });
+    ticks.splice(1, 0, { value: 0, x: zeroX });
+  } else {
+    ticks.splice(1, 0, { value: (domain[0] + domain[1]) / 2, x: width / 2 });
   }
 
   return (
