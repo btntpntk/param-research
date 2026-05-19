@@ -81,6 +81,9 @@ class Execution(BaseModel):
 
 class Strategy(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    # Optional id round-trips from StrategyStore.put which writes {id, **body}.
+    # Accepted here but ignored by the engine — the canonical id is the filename.
+    id: str | None = None
     name: str
     description: str = ""
     universe: list[str] | Literal["SET100"]

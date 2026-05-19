@@ -102,6 +102,17 @@ class JobManager:
     # ------------------------------------------------------------------
 
     def submit(self, spec: JobSpec) -> str:
+        # Validate the strategy synchronously in the parent process. Doing this
+        # in a ProcessPoolExecutor initializer would crash a worker on bad input
+        # and break the whole pool — caller would see a confusing 500 instead
+        # of a clean 400. Catch errors here and bubble as ValueError.
+        from engine.strategy.model import Strategy
+
+        try:
+            Strategy.model_validate(spec.strategy)
+        except Exception as exc:
+            raise ValueError(f"Invalid strategy: {exc}") from exc
+
         job_id = self._new_id()
         run_dir = self._paths.run_dir(job_id)
         run_dir.mkdir(parents=True, exist_ok=True)
