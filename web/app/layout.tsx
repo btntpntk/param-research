@@ -9,8 +9,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className="bg-surface text-text min-h-screen antialiased">
+    // suppressHydrationWarning here covers `<body>`-level attribute injection by
+    // browser extensions (Grammarly, etc.). It is scoped to this element's own
+    // attributes — children still get full hydration checks.
+    <html lang="en" suppressHydrationWarning>
+      <body className="bg-surface text-text min-h-screen antialiased" suppressHydrationWarning>
         <Providers>{children}</Providers>
       </body>
     </html>
