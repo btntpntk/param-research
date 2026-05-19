@@ -15,7 +15,7 @@ Architectural emphasis: **fast** — single machine, vectorized engine, real con
 | Component | Status |
 |---|---|
 | **Backend (Plan A)** | ✅ Complete — 56 tasks, 183 tests, 91% coverage, runs via `python -m engine` |
-| **Frontend (Plan B)** | 🚧 In progress — bootstrap + design system + Playwright wired (F1–F4) |
+| **Frontend (Plan B)** | ✅ Complete — 42 tasks, 10 pages, lint + type + format clean. E2E + visual + a11y test files written; run them manually under controlled conditions (see below) |
 
 ---
 
@@ -25,31 +25,49 @@ Architectural emphasis: **fast** — single machine, vectorized engine, real con
 
 - **Python 3.12** (managed by [uv](https://docs.astral.sh/uv/))
 - **Node 20.x** + pnpm 9.x (`corepack prepare pnpm@9.15.4 --activate`)
+- ~8 GB free RAM recommended (Monaco + Turbopack first compile is heavy)
 
-### Run the backend
+### Run it locally — two terminals
 
 ```bash
+# Terminal 1 — backend
 cd /Users/btn/research_platform
-uv sync                              # installs Python deps into .venv/
-uv run python -m engine              # starts uvicorn on 127.0.0.1:8000
+uv sync                              # one-time, installs Python deps
+uv run python -m engine              # uvicorn on 127.0.0.1:8000
 ```
-
-Smoke-check:
 
 ```bash
-curl http://127.0.0.1:8000/health
-# → {"status":"ok"}
-curl http://127.0.0.1:8000/universe
-# → {"tickers":["PTT.BK", "CPALL.BK", ...]}
+# Terminal 2 — frontend
+cd /Users/btn/research_platform/web
+pnpm install                         # one-time
+pnpm dev                             # http://127.0.0.1:3000 (proxies /api/* to backend)
 ```
 
-### Run the frontend (once Plan B lands)
+Browser smoke check:
 
 ```bash
-cd web
-pnpm install
-pnpm dev                             # http://127.0.0.1:3000 — proxies /api/* to the backend
+curl http://127.0.0.1:8000/health    # → {"status":"ok"}
+curl http://127.0.0.1:8000/universe  # → {"tickers":["PTT.BK","CPALL.BK",...]}
 ```
+
+Open <http://127.0.0.1:3000> and you should see the dashboard with the TopNav (Dashboard / Strategies / Indicators / Optimize / Runs / Settings).
+
+---
+
+## Pages
+
+| Route | Purpose |
+|---|---|
+| `/` | Dashboard — recent runs + data freshness banner + CTAs |
+| `/strategies` | Strategy list (cards, delete archives) |
+| `/strategies/[id]/edit` | **Strategy Builder** — entry/exit rule editor + parameters + execution + inline quick backtest |
+| `/indicators` | Built-in / Custom indicator library (tabbed) |
+| `/indicators/[name]` | Monaco Python editor with template + validate-on-save |
+| `/optimize/new` | Pick a strategy → declare grid axes (up to 4) → optional walk-forward → submit |
+| `/jobs/[id]` | Live optimization with SSE progress bar + cancel button; auto-redirects on done |
+| `/runs` | Run history (cards) |
+| `/runs/[id]` | **Heatmap dashboard** — KPI/window/x-axis/y-axis dropdowns, click any cell → drill-in single-combo backtest |
+| `/settings` | Data freshness + manual SET100 refresh + backend URL info |
 
 ---
 
@@ -57,11 +75,11 @@ pnpm dev                             # http://127.0.0.1:3000 — proxies /api/* 
 
 Designed for someone who knows trading but not Python:
 
-1. **Browse indicators** — built-ins cover MA family (SMA/EMA/WMA), Momentum (RSI/MACD/Stochastic/ROC), Volatility (Bollinger/ATR/Keltner), Volume (OBV/VWAP/MFI). Add your own as `.py` files via the in-app Monaco editor.
-2. **Compose a strategy** — pick entry conditions (e.g., `SMA(close, 20) crosses_above SMA(close, 50) AND RSI(14) < 70`), exit conditions, stops, position sizing, fees, and slippage. Declare parameters as `$fast`, `$slow` so the optimizer can sweep them.
-3. **Quick backtest** — see the equity curve, KPI cards (CAGR, Sharpe, Sortino, Calmar, Max DD, Win Rate, Profit Factor, Expectancy, # trades).
+1. **Browse indicators** — built-ins cover MA family (SMA/EMA/WMA), Momentum (RSI/MACD/Stochastic/ROC), Volatility (Bollinger/ATR/Keltner), Volume (OBV/VWAP/MFI). Add your own `.py` files via the in-app Monaco editor.
+2. **Compose a strategy** — pick entry conditions (e.g., `SMA(close, 20) crosses_above SMA(close, 50) AND RSI(14) < 70`), exit conditions, stops, position sizing, fees, slippage. Declare parameters as `$fast`, `$slow` so the optimizer can sweep them.
+3. **Quick backtest** — KPI cards (CAGR, Sharpe, Sortino, Calmar, Max DD, Win Rate, Profit Factor, Expectancy, # trades) + equity curve, inline on the strategy edit page.
 4. **Optimize** — pick 2–4 parameter axes, optionally enable walk-forward (rolling train/test windows), submit. Watch the heatmap fill cell-by-cell via Server-Sent Events.
-5. **Explore the heatmap** — switch the displayed KPI without refetching; toggle in-sample vs out-of-sample to spot overfitting; click any cell to drill into that combo's equity curve.
+5. **Explore the heatmap** — switch the displayed KPI without refetching (re-renders from already-loaded data); toggle in-sample vs out-of-sample to spot overfitting; click any cell to drill into that combo's equity curve.
 
 ---
 
@@ -69,10 +87,11 @@ Designed for someone who knows trading but not Python:
 
 ```
 ┌────────────────────────────────────────────────────────────────┐
-│  Browser — Next.js (localhost:3000)                            │
+│  Browser (localhost:3000) — Next.js 16 App Router              │
 │  Strategy builder · Monaco · backtest viewer · heatmap viewer  │
+│  TanStack Query · Radix UI · Tailwind v4                       │
 └──────────────┬─────────────────────────────────────────────────┘
-               │  REST + SSE
+               │  REST + SSE  (proxied /api/* → 127.0.0.1:8000)
                ▼
 ┌────────────────────────────────────────────────────────────────┐
 │  FastAPI (localhost:8000) — single uvicorn process             │
@@ -105,6 +124,7 @@ Designed for someone who knows trading but not Python:
 - Prices held in RAM. `requests-cache` SQLite makes Yahoo fetches restart-cheap; no OHLCV Parquet store.
 - Every persisted file is JSON or Parquet, written atomically (`.tmp` → rename) — a crash never silently corrupts state.
 - Optimization workers receive prices once via the `ProcessPoolExecutor` initializer — per-combo overhead is tiny.
+- Frontend never refetches heatmap data when you switch KPIs — the entire long-format Parquet is decoded client-side via `hyparquet` and all 12 KPIs are toggled from the same in-memory frame.
 
 ---
 
@@ -112,16 +132,16 @@ Designed for someone who knows trading but not Python:
 
 **Backend**
 - Python 3.12 · FastAPI · uvicorn · Pydantic v2
-- vectorbt (vectorized backtest engine)
+- vectorbt (vectorized backtest engine, pinned with `plotly<6`)
 - pandas · numpy · pyarrow · numba
 - yfinance + requests-cache
 - pytest · mypy strict · ruff · hypothesis
 
-**Frontend (when Plan B lands)**
-- Next.js 16 (App Router) · React 19 · TypeScript strict
-- Tailwind + CSS custom properties for design tokens
-- Radix UI primitives (deliberately not shadcn's default look)
-- TanStack Query · Zod · React Hook Form
+**Frontend**
+- Next.js 16 (App Router, typed routes) · React 19 · TypeScript strict
+- Tailwind v4 (CSS variables in `@theme inline { ... }`)
+- Radix UI primitives (Select, Dialog, Dropdown, Tabs, Toast — deliberately not shadcn's default look)
+- TanStack Query 5 · Zod 3 · React Hook Form 7
 - `@monaco-editor/react` for custom-indicator editing
 - `hyparquet` for client-side Parquet decode
 - `d3-scale` + hand-rolled SVG for the heatmap
@@ -162,7 +182,7 @@ Designed for someone who knows trading but not Python:
 ├── pyproject.toml                           ← uv project config + Python deps
 ├── scripts/check.sh                         ← backend gates: ruff + mypy + pytest
 │
-├── engine/                                  ← Python backend (Plan A — done)
+├── engine/                                  ← Python backend (Plan A)
 │   ├── __main__.py                          ← `python -m engine` entry-point
 │   ├── bootstrap.py                         ← workspace → FastAPI app
 │   ├── config.py                            ← Settings (commission, sizing, etc.)
@@ -177,20 +197,33 @@ Designed for someone who knows trading but not Python:
 │   └── api/                                 ← FastAPI app + 8 route modules
 │
 ├── tests/                                   ← Python tests (183 total, 91% coverage)
-│   ├── conftest.py                          ← tmp_workspace + sample_prices fixtures
-│   ├── unit/  integration/  property/  fixtures/
 │
-├── web/                                     ← Next.js frontend (Plan B — bootstrap done)
+├── web/                                     ← Next.js frontend (Plan B)
 │   ├── package.json
-│   ├── app/                                 ← App Router pages
-│   ├── components/                          ← (added per Plan B)
-│   ├── lib/                                 ← (added per Plan B)
-│   └── tests/                               ← Playwright E2E + visual + a11y
+│   ├── playwright.config.ts                 ← boots backend + frontend together
+│   ├── scripts/check.sh                     ← frontend gates: lint + tsc + prettier
+│   ├── app/                                 ← App Router pages (10 routes)
+│   ├── components/
+│   │   ├── ui/                              ← Button, Input, Select, Dialog, Dropdown, Tabs, Card, Banner, Toast
+│   │   ├── nav/TopNav.tsx
+│   │   ├── strategy-builder/                ← ExpressionPicker, OperatorSelect, ConditionRow, RuleList, ParameterList, ExecutionPanel
+│   │   ├── backtest/                        ← KpiCards, EquityChart, BacktestForm
+│   │   ├── optimizer/                       ← GridAxisInput, OptimizerForm, LiveJobProgress
+│   │   ├── heatmap/                         ← HeatmapGrid (SVG), HeatmapViewer, CellDrawer
+│   │   └── indicators/                      ← IndicatorTable, MonacoEditor
+│   ├── lib/
+│   │   ├── api/                             ← typed client, Zod schemas, 7 resource modules, heatmap parquet decode
+│   │   ├── hooks/                           ← TanStack Query hooks + useJobStream (SSE) + useHeatmap
+│   │   ├── strategy/                        ← builder-state.ts + compile-to-json.ts
+│   │   └── design/                          ← colormaps.ts, tokens.ts
+│   └── tests/
+│       ├── e2e/                             ← golden-path / monaco / optimize-flow
+│       └── visual/                          ← a11y (axe) + screens (snapshots at 320/768/1440)
 │
 └── docs/superpowers/
     ├── specs/2026-05-18-quant-research-platform-design.md
     ├── plans/2026-05-18-quant-research-platform-backend.md     ← Plan A (executed)
-    └── plans/2026-05-19-quant-research-platform-frontend.md    ← Plan B (in progress)
+    └── plans/2026-05-19-quant-research-platform-frontend.md    ← Plan B (executed)
 ```
 
 ---
@@ -200,42 +233,76 @@ Designed for someone who knows trading but not Python:
 ### Backend gates
 
 ```bash
-./scripts/check.sh                           # ruff + format + mypy strict + pytest
-uv run pytest --cov=engine --cov-report=term-missing   # coverage
+./scripts/check.sh                                  # ruff + format + mypy strict + pytest
+uv run pytest --cov=engine --cov-report=term-missing
 ```
 
 Current: **183 tests, 91% line coverage, all gates green.**
 
-### Frontend gates (once Plan B lands)
+### Frontend gates
 
 ```bash
-cd web && ./scripts/check.sh                 # next lint + tsc --noEmit + prettier --check
-cd web && pnpm test:e2e                      # Playwright (boots backend automatically)
+cd web && ./scripts/check.sh                        # next lint + tsc --noEmit + prettier --check
 ```
 
-### One-shot full check
+All green. No bundle size budget enforcement yet.
+
+### E2E + visual + a11y (run manually — see safety note)
+
+**Important:** running `pnpm test:e2e` spawns the FastAPI backend + Next.js dev server + Chromium + Monaco. On a 16 GB machine with VS Code, Notion, and other heavy apps open, this can swap-thrash. Close non-essential apps first.
 
 ```bash
-./scripts/check.sh && (cd web && ./scripts/check.sh && pnpm test:e2e)
+# Kill anything stale
+pkill -f "next|engine|uvicorn" 2>/dev/null
+
+cd web
+
+# First run records baselines for screens.spec.ts
+pnpm test:e2e tests/visual --update-snapshots
+
+# Then run everything
+pnpm test:e2e
+
+# Or one suite at a time (recommended for low-memory machines)
+pnpm test:e2e tests/e2e/golden-path.spec.ts
+pnpm test:e2e tests/e2e/monaco.spec.ts
+pnpm test:e2e tests/e2e/optimize-flow.spec.ts
+pnpm test:e2e tests/visual/a11y.spec.ts
+pnpm test:e2e tests/visual/screens.spec.ts
 ```
+
+Playwright's `webServer` config owns the lifecycle of both servers and shuts them down on exit.
 
 ---
 
 ## Design references
 
 - Full spec: [`docs/superpowers/specs/2026-05-18-quant-research-platform-design.md`](docs/superpowers/specs/2026-05-18-quant-research-platform-design.md)
-- Backend plan (executed): [`docs/superpowers/plans/2026-05-18-quant-research-platform-backend.md`](docs/superpowers/plans/2026-05-18-quant-research-platform-backend.md)
-- Frontend plan (in progress): [`docs/superpowers/plans/2026-05-19-quant-research-platform-frontend.md`](docs/superpowers/plans/2026-05-19-quant-research-platform-frontend.md)
+- Backend plan: [`docs/superpowers/plans/2026-05-18-quant-research-platform-backend.md`](docs/superpowers/plans/2026-05-18-quant-research-platform-backend.md) — 56 tasks across 11 themes
+- Frontend plan: [`docs/superpowers/plans/2026-05-19-quant-research-platform-frontend.md`](docs/superpowers/plans/2026-05-19-quant-research-platform-frontend.md) — 42 tasks across 12 themes
 
 ---
 
-## Notable design decisions (and the bugs we caught while building)
+## Notable design decisions (and the bugs caught while building)
 
-- **vectorbt + plotly < 6 pin** — vectorbt 0.26 uses `plotly.graph_objects.Heatmapgl` which plotly 6.x removed. Pinned in `pyproject.toml` with a comment explaining the constraint.
-- **Cross-thread queue in JobManager** — the spec called for `asyncio.Queue + call_soon_threadsafe`, but that pattern breaks when the SSE consumer runs in a different event loop than the worker-pool producer. The implementation uses `stdlib.queue.Queue + run_in_executor` bridging instead. (Both Plan A spec and code now match.)
-- **`.gitignore` anchored at root** — `data/` initially excluded `engine/data/` as well, hiding the entire data layer. Now `/data/` and `/runs/` are root-anchored.
+### Backend (Plan A)
+
+- **vectorbt + plotly < 6 pin** — vectorbt 0.26 uses `plotly.graph_objects.Heatmapgl`, which plotly 6.x removed. Pinned in `pyproject.toml` with a comment explaining the constraint.
+- **Cross-thread queue in JobManager** — the spec originally called for `asyncio.Queue + call_soon_threadsafe`, but that pattern breaks when the SSE consumer runs in a different event loop than the worker-pool producer. The implementation uses `stdlib.queue.Queue + run_in_executor` bridging instead.
+- **`.gitignore` anchored at root** — initial pattern `data/` excluded `engine/data/` too, hiding the entire data layer. Now `/data/` and `/runs/` are root-anchored.
 - **Look-ahead detector** — a Pearson-correlation heuristic that compares an indicator's value at bar `t` against `close[t+1]`. A contrived `FUTURE_CLOSE` indicator in the test suite **must** trip it; any future custom indicator that secretly uses future data will also trip it.
 - **Per-symbol aggregation rules are locked, not improvised** — spec §6.3 specifies mean/median for returns, median for risk-adjusted (outlier-robust), worst for drawdowns, n-trade-weighted for trade stats, sum for `n_trades`. The aggregator has tests for each rule.
+
+### Frontend (Plan B)
+
+- **Next 16, not 15** — `create-next-app@latest` resolved to 16 mid-execution. All planned APIs (App Router, typed routes, `rewrites()`) work identically; only `experimental.typedRoutes` graduated to top-level `typedRoutes`.
+- **Tailwind v4** — uses CSS variables in `@theme inline { ... }` rather than a v3-style JS config. Design tokens live primarily in `app/globals.css`.
+- **Strict ESLint blocks `useEffect → setState`** — the `react-hooks/set-state-in-effect` rule forced two notable refactors:
+  - Strategy edit page (F20) — switched from `useEffect`-seeded state to a **derived-state overlay** (server data + local edit overrides merged at render time). Cleaner than the original spec.
+  - CellDrawer (F34) — switched from `useMutation` + `useEffect` to `useQuery` with `enabled: open && !!params`. Sidesteps both ESLint and the re-fire-on-reopen subtlety.
+- **`window` state collision** — `HeatmapViewer` had a `window` state variable shadowing the browser global. Renamed to `win`.
+- **Dev-server-per-task = memory blowup** — first attempt at Plan B execution crashed the machine twice from stacked Next.js / Turbopack / Monaco compilations on top of the running backend. Plan B was completed under strict rules: no `pnpm dev`, no `pnpm test:e2e`, only `pnpm exec tsc --noEmit` + `./scripts/check.sh` between tasks. E2E test files written but execution deferred to the user.
+- **Heatmap is hand-rolled SVG, not a chart library** — `HeatmapGrid` is ~120 lines of plain SVG with `d3-scale` for color interpolation. Total control over click-to-drill, KPI dropdown live re-render, and cell tooltips, without pulling in a multi-MB chart lib.
 
 ---
 
