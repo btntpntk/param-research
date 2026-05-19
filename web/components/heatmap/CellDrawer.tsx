@@ -30,7 +30,7 @@ export function CellDrawer({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-h-[92vh] w-[92vw] max-w-6xl overflow-y-auto">
         <DialogTitle className="mb-3">Combo #{combo_id ?? "?"}</DialogTitle>
         {params && (
           <p className="text-text-muted mb-4 font-mono text-xs">
@@ -48,7 +48,7 @@ export function CellDrawer({
         {bt.data && (
           <div className="space-y-4">
             <KpiCards kpis={bt.data.kpis} />
-            <EquityChart data={bt.data.equity_curve} />
+            <EquityChart data={bt.data.equity_curve} className="h-[28rem]" />
           </div>
         )}
         <div className="mt-4 flex justify-end">

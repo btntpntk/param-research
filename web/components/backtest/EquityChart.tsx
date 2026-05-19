@@ -8,11 +8,18 @@ import {
   YAxis,
   CartesianGrid,
 } from "recharts";
+import { cn } from "@/lib/utils";
 
-export function EquityChart({ data }: { data: { date: string; value: number }[] }) {
+export function EquityChart({
+  data,
+  className,
+}: {
+  data: { date: string; value: number }[];
+  className?: string;
+}) {
   if (data.length === 0) return <p className="text-text-muted">No equity data.</p>;
   return (
-    <div className="h-80 w-full">
+    <div className={cn("h-80 w-full", className)}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 8, right: 16, bottom: 8, left: 24 }}>
           <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
