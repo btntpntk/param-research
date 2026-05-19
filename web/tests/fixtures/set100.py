@@ -1,0 +1,2 @@
+TICKERS = ["PTT.BK", "CPALL.BK", "ADVANC.BK"]
+SECTORS = None
