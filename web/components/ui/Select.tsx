@@ -1,6 +1,6 @@
 "use client";
 import * as RS from "@radix-ui/react-select";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { forwardRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -29,15 +29,35 @@ export const SelectTrigger = forwardRef<
   );
 });
 
-export function SelectContent({ children }: { children: ReactNode }) {
+export function SelectContent({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <RS.Portal>
       <RS.Content
-        className="border-border bg-surface z-50 overflow-hidden rounded-md border shadow-lg"
+        className={cn(
+          "border-border bg-surface z-50 overflow-hidden rounded-md border shadow-lg",
+          // Cap height to the viewport space Radix exposes via this CSS var.
+          // The Viewport inside scrolls when content overflows. min-w pins the
+          // popover to at least the trigger's width.
+          "max-h-[var(--radix-select-content-available-height)]",
+          "min-w-[var(--radix-select-trigger-width)]",
+          className,
+        )}
         position="popper"
         sideOffset={4}
       >
-        <RS.Viewport className="p-1">{children}</RS.Viewport>
+        <RS.ScrollUpButton className="text-text-muted bg-surface flex h-6 cursor-default items-center justify-center">
+          <ChevronUp className="h-4 w-4" />
+        </RS.ScrollUpButton>
+        <RS.Viewport className="max-h-[18rem] overflow-y-auto p-1">{children}</RS.Viewport>
+        <RS.ScrollDownButton className="text-text-muted bg-surface flex h-6 cursor-default items-center justify-center">
+          <ChevronDown className="h-4 w-4" />
+        </RS.ScrollDownButton>
       </RS.Content>
     </RS.Portal>
   );

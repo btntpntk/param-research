@@ -18,7 +18,10 @@ export function DropdownContent({
       <RM.Content
         sideOffset={4}
         className={cn(
-          "border-border bg-surface z-50 min-w-[10rem] overflow-hidden rounded-md border p-1 shadow-lg",
+          "border-border bg-surface z-50 min-w-[10rem] rounded-md border p-1 shadow-lg",
+          // Cap to viewport space and scroll if the menu is taller than the
+          // available area. Radix exposes the available height via this CSS var.
+          "max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto",
           className,
         )}
       >
