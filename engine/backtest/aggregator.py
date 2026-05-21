@@ -48,6 +48,10 @@ def aggregate_per_symbol(rows: dict[str, dict[str, float]]) -> dict[str, float]:
         vals = [r[k] for r in rows.values()]
         out[f"{k}_mean"] = _safe_mean(vals)
         out[f"{k}_median"] = _safe_median(vals)
+        # Also emit the unsuffixed key (= median) so the heatmap / KPI dropdowns
+        # see the same names whether the run was per-symbol or portfolio mode.
+        # Portfolio mode writes plain `cagr` etc., so per-symbol needs a match.
+        out[k] = out[f"{k}_median"]
 
     for k in ("sharpe", "sortino", "calmar"):
         out[k] = _safe_median([r[k] for r in rows.values()])

@@ -138,15 +138,25 @@ const DAYS_KPIS = new Set(["dd_duration_days"]);
 const SEQUENTIAL_BAD_KPIS = new Set(["max_dd", "avg_dd"]);
 const SEQUENTIAL_GOOD_KPIS = new Set(["dd_duration_days", "win_rate", "profit_factor", "n_trades"]);
 
+/** Strip _mean / _median suffix so per-symbol-aggregated KPIs get the same
+ * treatment as the canonical name (e.g. cagr_median formats as a percent). */
+function baseKpi(kpi: string): string {
+  if (kpi.endsWith("_mean")) return kpi.slice(0, -"_mean".length);
+  if (kpi.endsWith("_median")) return kpi.slice(0, -"_median".length);
+  return kpi;
+}
+
 export function colormapKindFor(kpi: string): ColormapKind {
-  if (SEQUENTIAL_BAD_KPIS.has(kpi)) return "sequential-bad";
-  if (SEQUENTIAL_GOOD_KPIS.has(kpi)) return "sequential-good";
+  const base = baseKpi(kpi);
+  if (SEQUENTIAL_BAD_KPIS.has(base)) return "sequential-bad";
+  if (SEQUENTIAL_GOOD_KPIS.has(base)) return "sequential-good";
   return "diverging";
 }
 
 export function formatKpiValue(kpi: string, v: number | null | undefined): string {
   if (v == null || !Number.isFinite(v)) return "";
-  if (PERCENT_KPIS.has(kpi)) return `${(v * 100).toFixed(1)}%`;
-  if (INT_KPIS.has(kpi) || DAYS_KPIS.has(kpi)) return String(Math.round(v));
+  const base = baseKpi(kpi);
+  if (PERCENT_KPIS.has(base)) return `${(v * 100).toFixed(1)}%`;
+  if (INT_KPIS.has(base) || DAYS_KPIS.has(base)) return String(Math.round(v));
   return v.toFixed(2);
 }
