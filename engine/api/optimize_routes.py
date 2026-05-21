@@ -18,6 +18,10 @@ class OptimizeBody(BaseModel):
     param_grid: dict[str, dict[str, float]]
     walk_forward: dict[str, Any] = {}
     metric_for_selection: str = "sharpe"
+    # Optional subset of the loaded universe. None or empty list → use all
+    # loaded tickers. Unknown tickers are ignored. Sending a single ticker
+    # turns this into a fast single-stock optimization.
+    tickers: list[str] | None = None
 
 
 @router.post("", status_code=status.HTTP_202_ACCEPTED)
@@ -27,6 +31,14 @@ def submit(request: Request, body: OptimizeBody) -> dict[str, Any]:
     if not prices:
         state.data.warm_all()
         prices = state.data.store.snapshot()
+    if body.tickers:
+        wanted = {t for t in body.tickers if t in prices}
+        if not wanted:
+            raise HTTPException(
+                status_code=400,
+                detail=f"None of the requested tickers are loaded: {body.tickers}",
+            )
+        prices = {t: prices[t] for t in wanted}
     axes: dict[str, AxisSpec] = {
         k: AxisSpec(start=v["start"], stop=v["stop"], step=v["step"])
         for k, v in body.param_grid.items()

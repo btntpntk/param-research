@@ -18,6 +18,7 @@ import { useToast } from "@/components/ui/Toast";
 import type { ParamGrid } from "@/lib/api/optimize";
 import { submitOptimize } from "@/lib/api/optimize";
 import type { Strategy } from "@/lib/api/types";
+import { useUniverse } from "@/lib/hooks/useUniverse";
 
 function combos(a: GridAxis): number {
   if (a.step <= 0) return 0;
@@ -45,9 +46,21 @@ export function OptimizerForm({ strategy }: { strategy: Strategy }) {
   const [metric, setMetric] = useState("sharpe");
   const [pending, setPending] = useState(false);
 
+  // Universe selection: "all" → submit no tickers (backend uses full snapshot);
+  // "single" → submit [singleTicker]. The list of available tickers comes from
+  // /universe, which reads set100.py.
+  const universeQ = useUniverse();
+  const availableTickers = universeQ.data?.tickers ?? [];
+  const [universeKind, setUniverseKind] = useState<"all" | "single">("all");
+  const [singleTicker, setSingleTicker] = useState<string>("");
+
   const totalCombos = axes.reduce((acc, a) => acc * Math.max(1, combos(a)), 1);
 
   async function submit() {
+    if (universeKind === "single" && !singleTicker) {
+      toast({ tone: "error", title: "Pick a stock", description: "No ticker selected." });
+      return;
+    }
     setPending(true);
     try {
       const param_grid: ParamGrid = Object.fromEntries(
@@ -64,6 +77,7 @@ export function OptimizerForm({ strategy }: { strategy: Strategy }) {
           step_months: stepMonths,
         },
         metric_for_selection: metric,
+        tickers: universeKind === "single" ? [singleTicker] : undefined,
       });
       toast({ tone: "success", title: "Optimization submitted", description: r.job_id });
       router.push(`/jobs/${encodeURIComponent(r.job_id)}` as Route<string>);
@@ -123,6 +137,56 @@ export function OptimizerForm({ strategy }: { strategy: Strategy }) {
               </SelectContent>
             </Select>
           </label>
+        </div>
+
+        <div className="border-border rounded-md border p-4">
+          <div className="mb-2 text-sm font-medium">Universe</div>
+          <div className="grid gap-3 md:grid-cols-3">
+            <label className="text-sm">
+              <span className="text-text-muted mb-1 block">Run on</span>
+              <Select
+                value={universeKind}
+                onValueChange={(v) => setUniverseKind(v as "all" | "single")}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">
+                    Full universe ({availableTickers.length} stock
+                    {availableTickers.length === 1 ? "" : "s"})
+                  </SelectItem>
+                  <SelectItem value="single" disabled={availableTickers.length === 0}>
+                    Single stock
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+            {universeKind === "single" && (
+              <label className="text-sm md:col-span-2">
+                <span className="text-text-muted mb-1 block">Ticker</span>
+                <Select value={singleTicker} onValueChange={setSingleTicker}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Choose ticker" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {availableTickers.map((t) => (
+                      <SelectItem key={t} value={t}>
+                        {t}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </label>
+            )}
+          </div>
+          {universeKind === "single" && (
+            <p className="text-text-muted mt-2 text-xs">
+              Single-stock runs are ~{Math.max(1, availableTickers.length)}× faster than the full
+              universe. Use this to sanity-check a strategy on one ticker before launching the big
+              run.
+            </p>
+          )}
         </div>
 
         <div className="border-border rounded-md border p-4">

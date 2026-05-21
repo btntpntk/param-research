@@ -19,4 +19,6 @@ export const submitOptimize = (body: {
   param_grid: ParamGrid;
   walk_forward: WalkForward;
   metric_for_selection: string;
+  /** Subset of loaded tickers. Omit / empty → full universe. */
+  tickers?: string[];
 }) => apiFetch<unknown>("/optimize", { method: "POST", json: body }).then(SubmitResponse.parse);
