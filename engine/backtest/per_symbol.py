@@ -7,6 +7,7 @@ import vectorbt as vbt  # type: ignore[import-untyped]
 
 from engine.backtest.aggregator import aggregate_per_symbol
 from engine.backtest.execution import resolve_execution
+from engine.backtest.fills import next_bar_fill_price
 from engine.config import Settings
 from engine.indicators.api import IndicatorRegistry
 from engine.kpi import compute_all_kpis
@@ -42,7 +43,7 @@ def run_per_symbol(
             open=df["open"],
             entries=entries,
             exits=exits,
-            price=df["open"].shift(-1).bfill(),
+            price=next_bar_fill_price(df["open"], df["close"]),
             size=exe.size_value,
             size_type="value",
             fees=exe.fees,

@@ -6,6 +6,7 @@ import pandas as pd
 import vectorbt as vbt  # type: ignore[import-untyped]
 
 from engine.backtest.execution import resolve_execution
+from engine.backtest.fills import next_bar_fill_price
 from engine.config import Settings
 from engine.indicators.api import IndicatorRegistry
 from engine.kpi import compute_all_kpis
@@ -70,7 +71,7 @@ def run_portfolio(
         open=open_,
         entries=entries.reindex(index=close.index, columns=close.columns).fillna(False),
         exits=exits.reindex(index=close.index, columns=close.columns).fillna(False),
-        price=open_.shift(-1).bfill(),
+        price=next_bar_fill_price(open_, close),
         size=exe.size_value,
         size_type="value",
         fees=exe.fees,
