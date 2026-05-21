@@ -38,9 +38,20 @@ class YahooFetcher:
         df.index = pd.DatetimeIndex(df.index).tz_localize(None)
         df.index.name = "date"
 
-        # yfinance occasionally returns 0 for OHLC on bars where Yahoo's
-        # adjustment was inconsistent (e.g. some splits / spinoffs). 0 is not
-        # a real price — treat it as missing, forward-fill from prior valid
-        # data so indicator series stay aligned with the date index.
-        df[list(_OHLC)] = df[list(_OHLC)].replace(0, np.nan).ffill().bfill()
+        # yfinance's auto_adjust=True produces invalid prices for several
+        # SET100 tickers in the early 2000s:
+        #   - 0 on bars where Yahoo's adjustment was inconsistent
+        #   - Negative prices when cumulative split factors over-correct
+        #     (observed on CPN.BK, DELTA.BK, TU.BK and others — hundreds of
+        #     rows with values like -0.007)
+        #   - Occasional ±inf
+        # Treat all non-positive and non-finite OHLC as missing, then fill
+        # from neighbors so the date index stays aligned. If a column has no
+        # valid data at all, refuse the ticker rather than serve garbage.
+        ohlc = df[list(_OHLC)].replace([np.inf, -np.inf], np.nan)
+        ohlc = ohlc.mask(ohlc <= 0)
+        df[list(_OHLC)] = ohlc.ffill().bfill()
+        for col in _OHLC:
+            if df[col].isna().any() or not (df[col] > 0).all():
+                raise PriceFetchError(f"{ticker}: {col} has no usable values after sanitization")
         return df
